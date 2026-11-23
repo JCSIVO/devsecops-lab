@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-11-22)
+## 📍 Estado actual (actualizado: 2026-11-23)
 - **Módulo en curso:** OAuth 2.0 ▶️ → siguiente: **XSS**
-- **Último lab:** OAuth account hijacking via redirect_uri (21-11)
+- **Último lab:** Stealing OAuth access tokens via a proxy page (23-11)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ▶️ · XSS · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1282,3 +1282,29 @@ Completados los labs de SQLi que la plataforma no tenía marcados (WHERE/hidden 
   - **Validación EXACTA del `redirect_uri`** (allowlist completa, no "empieza por"; normalizar antes de
     comparar para matar el `/../`).
   - Eliminar open redirects: no redirigir a URLs arbitrarias sacadas de un parámetro.
+ 
+### 2026-11-23 (lunes) — OAuth 2.0
+
+### Lab: Stealing OAuth access tokens via a proxy page ✅ (Expert)
+- **Hermano del lab de ayer:** mismo objetivo (robar el Bearer del admin), pero la validación del
+  `redirect_uri` es más estricta y no hay open redirect directo → el token sale por una **"proxy page"** vía
+  `postMessage`.
+- **La proxy page:** `/post/comment/comment-form` (se carga en iframe) hace al cargar:
+  `parent.postMessage({type:'onload', data: window.location.href}, '*')` → manda la URL COMPLETA (con
+  `#fragmento`) al padre, con **`'*'`** (cualquier origen). Ese comodín es el fallo.
+- **El ataque (dos piezas encadenadas):**
+  1. Reutilizo el `/oauth-callback/../post/comment/comment-form` de ayer (pasa la validación, normaliza al
+     comment-form) → el token aterriza en el fragmento de la proxy page.
+  2. Mi exploit la embebe en un iframe + listener `window.addEventListener('message', ...)` que captura
+     `e.data.data` (el href con el token) y lo exfiltra a mi log con `new Image().src`.
+  3. Deliver to victim → token del admin (user-agent `(Victim)`) en el log.
+- **Token robado:** `aOrdklRAa9E2Oofx1kiR8UuqovbFhE2kRBToqIj_nnU` → Bearer contra `GET /me` → apikey del
+  admin → Submit solution.
+- **Concepto nuevo — web messaging (`postMessage`):** una ventana manda datos a otra. Si el emisor usa
+  `targetOrigin = '*'` (o el receptor no valida `e.origin`), cualquier página que la embeba lee el mensaje.
+  Aquí filtra el token entero.
+- **Defensa (.NET / front):**
+  - NUNCA `postMessage` con `targetOrigin = '*'` para datos sensibles; especificar el origen exacto.
+  - En el receptor, validar `event.origin` antes de confiar en `event.data`.
+  - Y lo de siempre: no implicit flow (code + PKCE), validación exacta del `redirect_uri` (normalizar para
+    matar el `/../`).
