@@ -1,9 +1,9 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-11-23)
-- **Módulo en curso:** OAuth 2.0 ▶️ → siguiente: **XSS**
-- **Último lab:** Stealing OAuth access tokens via a proxy page (23-11)
-- **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ▶️ · XSS · CSRF · SSRF · XXE
+## 📍 Estado actual (actualizado: 2026-11-26)
+- **Módulo en curso:** OAuth ✅ COMPLETO (6/6) → siguiente: **XSS**
+- **Último lab:** SSRF via OpenID dynamic client registration (26-11)
+- **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
 - [⚙️ Setup · Docker · pipeline DevSecOps](#mod-setup)  ·  *19 sep – 9 oct*
@@ -14,7 +14,7 @@
   - [· Multi-factor / 2FA (3)](#auth-mfa)
   - [· Other mechanisms (4)](#auth-other)
 - [🪙 JWT attacks ✅](#mod-jwt)  ·  *8 – 17 nov*
-- [🔑 OAuth 2.0 ▶️](#mod-oauth)  ·  *18 nov –*
+- [🔑 OAuth 2.0 ✅](#mod-oauth)  ·  *18 – 26 nov*
 
 
 <a id="mod-setup"></a>
@@ -1308,3 +1308,36 @@ Completados los labs de SQLi que la plataforma no tenía marcados (WHERE/hidden 
   - En el receptor, validar `event.origin` antes de confiar en `event.data`.
   - Y lo de siempre: no implicit flow (code + PKCE), validación exacta del `redirect_uri` (normalizar para
     matar el `/../`).
+
+### 2026-11-26 (jueves) — OAuth 2.0 · cierre del módulo
+
+### Lab: SSRF via OpenID dynamic client registration ✅ (Expert)
+- **El bug:** el OAuth server soporta **dynamic client registration** (`/reg`): cualquiera registra un
+  cliente con metadatos, incluido `logo_uri` — una URL que el server **descarga**. Sin validar el destino → SSRF.
+- **El ataque (2 peticiones al oauth-server):**
+  1. `POST /reg` con `logo_uri: http://169.254.169.254/latest/meta-data/iam/security-credentials/admin/`
+     → 201 + `client_id`.
+  2. `GET /client/CLIENT_ID/logo` → el server descarga el metadata **desde dentro** y lo devuelve en el
+     cuerpo (no es imagen: son las credenciales IAM en JSON).
+- **Botín:** `SecretAccessKey = ekm2OOzBihr0wGETwur7dG3IPljZtDBJnFeRFVCe` → Submit → resuelto.
+- **Concepto nuevo — SSRF contra cloud metadata:** `169.254.169.254` = IP link-local del servicio de
+  metadatos (AWS IMDS). Solo responde DESDE DENTRO de la instancia → yo no la alcanzo ("Host is down" en mi
+  navegador), pero el server sí. Accedo a algo invisible desde fuera y saco credenciales. Puente directo a mi
+  rama **cloud/DevSecOps**.
+- **Collaborator NO hace falta** (Community vale): las credenciales vuelven directas en `/client/ID/logo`.
+- **La odisea (2 días) — lección madre PURA:** horas de 500 en TODO, incluido el `/.well-known/openid-configuration`
+  (endpoint público que SIEMPRE debería dar 200) + hosts de oauth-server caducados en Repeater. Un writeup
+  externo confirmó que mi método era correcto → cada 500 era 100% infra/estado muerto. Se resolvió al conseguir
+  una instancia sana (config 200) y reapuntar al oauth-server actual (su ID es distinto del blog).
+- **Defensa (.NET / cloud):**
+  - NUNCA descargar URLs de metadatos de registro controlados por el cliente (`logo_uri`, `jwks_uri`…) sin
+    allowlist estricta de destinos.
+  - Bloquear a nivel de red la salida del server a direcciones internas/link-local (169.254.169.254, rangos privados).
+  - En AWS, **IMDSv2** (requiere token → mata el SSRF ingenuo). Rol IAM con mínimo privilegio.
+
+### 🏁🏁 MÓDULO COMPLETO: OAuth 2.0 (6/6 labs)
+- implicit flow bypass · forced profile linking (CSRF, falta `state`) · account hijacking via redirect_uri ·
+  stealing tokens via open redirect · via proxy page (postMessage `*`) · SSRF via dynamic client registration.
+- Hilo conductor: el flujo OAuth confía en parámetros/URLs que controla el cliente (`redirect_uri`, `logo_uri`,
+  el email del POST, el host del enlace, la clave que verifica) y se rompe cuando no los valida contra una
+  allowlist. Patrón madre en versión "flujo distribuido".
