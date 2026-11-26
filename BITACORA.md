@@ -1319,7 +1319,7 @@ Completados los labs de SQLi que la plataforma no tenía marcados (WHERE/hidden 
      → 201 + `client_id`.
   2. `GET /client/CLIENT_ID/logo` → el server descarga el metadata **desde dentro** y lo devuelve en el
      cuerpo (no es imagen: son las credenciales IAM en JSON).
-- **Botín:** `SecretAccessKey = ekm2OOzBihr0wGETwur7dG3IPljZtDBJnFeRFVCe` → Submit → resuelto.
+- **Botín:** `SecretAccessKey = ekm2OOekm2...[redactado]` → Submit → resuelto.
 - **Concepto nuevo — SSRF contra cloud metadata:** `169.254.169.254` = IP link-local del servicio de
   metadatos (AWS IMDS). Solo responde DESDE DENTRO de la instancia → yo no la alcanzo ("Host is down" en mi
   navegador), pero el server sí. Accedo a algo invisible desde fuera y saco credenciales. Puente directo a mi
