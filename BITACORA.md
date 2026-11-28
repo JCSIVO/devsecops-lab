@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-11-26)
-- **Módulo en curso:** OAuth ✅ COMPLETO (6/6) → siguiente: **XSS**
-- **Último lab:** SSRF via OpenID dynamic client registration (26-11)
+## 📍 Estado actual (actualizado: 2026-11-28)
+- **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
+- **Último lab:** Reflected XSS into HTML context with nothing encoded (28-11)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -15,6 +15,7 @@
   - [· Other mechanisms (4)](#auth-other)
 - [🪙 JWT attacks ✅](#mod-jwt)  ·  *8 – 17 nov*
 - [🔑 OAuth 2.0 ✅](#mod-oauth)  ·  *18 – 26 nov*
+- [💥 XSS ▶️](#mod-xss)  ·  *28 nov –*
 
 
 <a id="mod-setup"></a>
@@ -1341,3 +1342,19 @@ Completados los labs de SQLi que la plataforma no tenía marcados (WHERE/hidden 
 - Hilo conductor: el flujo OAuth confía en parámetros/URLs que controla el cliente (`redirect_uri`, `logo_uri`,
   el email del POST, el host del enlace, la clave que verifica) y se rompe cuando no los valida contra una
   allowlist. Patrón madre en versión "flujo distribuido".
+
+<a id="mod-xss"></a>
+
+### 2026-11-28 (sábado) — XSS · arranque del módulo
+
+### Lab: Reflected XSS into HTML context with nothing encoded ✅ (Apprentice)
+- **Concepto — XSS reflejado:** mi input (parámetro `search`) se refleja en el HTML de la respuesta SIN
+  codificar → inyecto `<script>` y se ejecuta en el navegador de quien abra esa URL.
+- **Contexto:** HTML body, sin encoding → el caso más simple: la etiqueta `<script>` directa.
+- **Payload:** `<script>alert("campo")</script>` en `?search=` → salta el alert.
+- **Gotcha:** al principio no iba; lo atribuí al `;` final. (Matiz fichado: en un bloque `<script>` el `;`
+  es OPCIONAL por ASI, así que el culpable real fue otro detalle — un espacio o encoding. Pero la lección
+  vale: un carácter mal rompe el payload, igual que las comillas tipográficas del SQLi.)
+- **Defensa (.NET):** el server devuelve input del usuario sin codificar en el HTML. Fix: **output
+  encoding contextual** (HTML-encode al pintar: `<`→`&lt;`). Razor lo hace solo con `@variable`; el peligro
+  es `@Html.Raw()` o concatenar HTML a mano. Capa extra: **CSP**.
