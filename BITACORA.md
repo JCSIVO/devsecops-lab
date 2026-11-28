@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-11-28)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into HTML context with nothing encoded (28-11)
+- **Último lab:** Exploiting cross-site scripting to steal cookies (28-11)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1352,9 +1352,30 @@ Completados los labs de SQLi que la plataforma no tenía marcados (WHERE/hidden 
   codificar → inyecto `<script>` y se ejecuta en el navegador de quien abra esa URL.
 - **Contexto:** HTML body, sin encoding → el caso más simple: la etiqueta `<script>` directa.
 - **Payload:** `<script>alert("campo")</script>` en `?search=` → salta el alert.
-- **Gotcha:** al principio no iba; lo atribuí al `;` final. (Matiz fichado: en un bloque `<script>` el `;`
-  es OPCIONAL por ASI, así que el culpable real fue otro detalle — un espacio o encoding. Pero la lección
-  vale: un carácter mal rompe el payload, igual que las comillas tipográficas del SQLi.)
-- **Defensa (.NET):** el server devuelve input del usuario sin codificar en el HTML. Fix: **output
-  encoding contextual** (HTML-encode al pintar: `<`→`&lt;`). Razor lo hace solo con `@variable`; el peligro
-  es `@Html.Raw()` o concatenar HTML a mano. Capa extra: **CSP**.
+- **Gotcha:** al principio no iba; lo atribuí al `;` final. (Matiz: en un bloque `<script>` el `;` es
+  OPCIONAL por ASI, así que el culpable real fue otro detalle. Pero la lección vale: un carácter mal rompe
+  el payload, igual que las comillas tipográficas del SQLi.)
+- **Defensa (.NET):** el server devuelve input sin codificar en el HTML. Fix: **output encoding contextual**
+  (`<`→`&lt;`). Razor lo hace solo con `@variable`; el peligro es `@Html.Raw()`. Capa extra: CSP.
+
+### Lab: Exploiting cross-site scripting to steal cookies ✅ (Practitioner)
+- **Concepto:** stored XSS en los comentarios → lo exploto para **robar la cookie de sesión del admin** y
+  hacer hijacking. XSS deja de ser `alert(1)`: el impacto real es llevarte la sesión de otro.
+- **Método sin Collaborator ni exploit server (la "alternative solution": XSS → CSRF):** mi comentario lleva
+  un script que, al cargarlo la víctima, **autopostea un comentario nuevo con SU propia `document.cookie`**.
+  Luego leo esa cookie del comentario público.
+  - Payload: al `DOMContentLoaded`, saca el token CSRF del form (`getElementsByName('csrf')[0].value`), monta
+    un FormData con `comment = document.cookie`, y hace `fetch POST /post/comment`. Es XSS **ejecutando un
+    CSRF** (mismo-origen → puede leer el token y postear).
+- **Botín:** `session=6tcMJ7tX39n0W9r6595H5YbAcGiSfuWg` → lo pongo en la cookie en Burp Repeater → resuelto.
+- **Gotcha que me costó (y cacé):** primero capturé por webhook.site MI PROPIA cookie (IP de Palma, UA de mi
+  Mac) en vez de la del bot. Lección: **verifica de QUIÉN es la cookie** por IP/user-agent antes de usarla
+  (como el `(Victim)` de OAuth).
+- **Honestidad:** me informé por internet para el payload (adaptado de un writeup) — la técnica de sacar el
+  CSRF y postear no se deduce en día 1. El concepto (robar cookie vía XSS) sí lo tenía.
+- **Defensa (.NET) — fina:**
+  - **`HttpOnly` en la cookie de sesión** → aunque haya XSS, `document.cookie` no la ve. Defensa clave.
+  - Prevenir el XSS de raíz: **output encoding** al pintar el comentario.
+  - El **token CSRF NO protege** aquí: el XSS corre en el navegador de la víctima, mismo-origen → lee el
+    token igual. Contra XSS, la defensa es evitar el XSS + HttpOnly, no el token CSRF.
+  - Capa extra: CSP.
