@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-11-28)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Exploiting cross-site scripting to steal cookies (28-11)
+- **Último lab:** Stored XSS into HTML context with nothing encoded (30-11)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1379,3 +1379,17 @@ Completados los labs de SQLi que la plataforma no tenía marcados (WHERE/hidden 
   - El **token CSRF NO protege** aquí: el XSS corre en el navegador de la víctima, mismo-origen → lee el
     token igual. Contra XSS, la defensa es evitar el XSS + HttpOnly, no el token CSRF.
   - Capa extra: CSP.
+ 
+### 2026-11-30 (lunes) — XSS
+
+### Lab: Stored XSS into HTML context with nothing encoded ✅ (Apprentice)
+- **Concepto — XSS almacenado (stored):** el payload se **guarda en el servidor** (en el comentario del
+  post) y se ejecuta para **TODO el que visite la página**, no solo quien abra una URL trucada.
+- **Payload:** `<script>alert("cazado")</script>` en el comentario → se guarda → salta al cargar el post.
+- **Reflected vs Stored (la diferencia clave):** el reflejado necesita que la víctima **haga clic** en un
+  enlace que tú le pasas; el almacenado solo necesita que **visite la página normal**. Por eso el stored es
+  **más grave**: persistente y afecta a todos los visitantes.
+- **Contexto:** HTML body, sin encoding → inyección directa de `<script>`.
+- **Defensa (.NET):** misma raíz que el reflejado — **output encoding** al pintar el comentario (`@variable`
+  en Razor codifica; nunca `@Html.Raw()` sobre input de usuario). Clave: codificar **al mostrar**, no solo al
+  guardar (el mismo dato puede ir a contextos distintos). Capa extra: CSP.
