@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-03)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Exploiting cross-site scripting to capture passwords (01-12)
+- **Último lab:** Exploiting XSS to bypass CSRF defenses (03-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
