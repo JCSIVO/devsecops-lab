@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-05)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into HTML context with all tags blocked except custom ones (05-12)
+- **Último lab:** Reflected XSS with event handlers and href attributes blocked (05-12, Expert)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1560,3 +1560,43 @@ location = "https://LAB-ID.web-security-academy.net/?search=%3Cxss+id%3DX+onfocu
 **Patrón madre:** cuando bloquean lo conocido, usa lo que no está en la lista (custom tags).
 Y colar el evento no basta: hay que poder DISPARARLO — aquí, foco forzado con tabindex +
 fragmento #id en la URL.
+
+### Lab: Reflected XSS with event handlers and href attributes blocked (Expert)
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** HTML body · **Defensa:** event handlers Y href bloqueados
+
+**Objetivo:** inyectar un vector que, al hacer clic, ejecute alert() — sin event handlers ni href a mano.
+
+**Por qué rompe el método anterior:** enumerar eventos con Intruder no sirve: están TODOS
+bloqueados por diseño (conjunto vacío). Hay que cambiar de clase de técnica: ejecutar SIN
+evento y SIN href literal.
+
+**Idea clave (SVG animation):** un <svg><a> donde un <animate attributeName=href ...> ASIGNA
+el href al enlace de forma indirecta. Como el href= no está escrito a mano (es el valor de
+attributeName), el filtro no lo ve. El disparador no es un evento, es un CLIC en el enlace.
+
+**Payload:**
+~~~html
+<svg width="200" height="50"><a><animate attributeName="href" values="javascript:alert(document.cookie)"/><text x="10" y="30" font-size="20" fill="blue">Click Me</text></a></svg>
+~~~
+
+**Sin exploit server:** este lab NO tiene exploit server. El SVG es markup inline inyectado
+por ?search= (no es un archivo que se sube); el "Click Me" se renderiza en la propia página y
+el clic lo doy yo → alert salta en mi navegador → Solved.
+
+**Errores por el camino:**
+1. Seguía intentando colgar un evento (onend) — pero todos los eventos están bloqueados.
+2. Pensé que había que SUBIR un .svg y busqué botón de subida; no: es markup inline por search.
+3. El "Click Me" no se renderizaba → faltaba tamaño en el <svg> (width/height) y en el texto
+   (font-size, coordenadas dentro del lienzo).
+4. Sin comillas en values/attributeName el parser cortaba el valor al reflejarse; con comillas
+   (y animate dentro del <a>) armó el href y funcionó.
+
+**Verificación:** en el inspector, confirmar que el <a> gana href="javascript:..." tras cargar
+= vector armado.
+
+**Patrón madre:** cuando cierran una categoría entera (todos los eventos, href literal), deja
+de enumerar dentro de ella y busca un MECANISMO distinto. Aquí: asignar el atributo de forma
+indirecta (SVG animate) en vez de escribirlo. Y el disparador puede ser interacción (clic),
+no solo un evento automático.
+
+**Nota:** el lab solo exige llamar a alert(); alert(1) o alert(document.cookie) resuelven igual.
