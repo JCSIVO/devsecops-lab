@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-05)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into HTML context with most tags and attributes blocked (05-12)
+- **Último lab:** Reflected XSS into HTML context with all tags blocked except custom ones (05-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1486,7 +1486,9 @@ haría falta application/x-www-form-urlencoded.
 la sesión de la víctima, cualquier token de cliente es legible → la protección CSRF por
 token no resiste a un XSS. XSS = game over.
 
-### 2026-05-12 — Lab: Reflected XSS into HTML context with most tags and attributes blocked
+### 2026-12-05 — XSS: bloque de filtros
+
+### Lab: Reflected XSS into HTML context with most tags and attributes blocked
 **Módulo:** XSS · **Tipo:** Reflected · **Contexto:** HTML body · **Defensa:** filtro de tags/atributos (allowlist)
 
 **Objetivo:** ejecutar print() con casi todas las etiquetas y atributos bloqueados.
@@ -1517,5 +1519,44 @@ tamaño al cargar → fuerza el resize → dispara onresize en la víctima.
 "(Victim)" — el bot real, no mi IP. Disparó en la víctima.
 
 **Patrón madre:** contra un allowlist, deja de adivinar y enumera. Dos preguntas en cadena:
-qué etiqueta pasa, y qué evento de esa etiqueta puedo DISPARAR (no solo colar). La
-herramienta (Intruder + cheat sheet) hace el trabajo pesado.
+qué etiqueta pasa, y qué evento de esa etiqueta puedo DISPARAR (no solo colar). La herramienta
+(Intruder + cheat sheet) hace el trabajo pesado.
+
+---
+
+### Lab: Reflected XSS into HTML context with all tags blocked except custom ones
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** HTML body · **Defensa:** filtro de tags (solo custom pasan)
+
+**Objetivo:** inyectar un custom tag que haga alert(document.cookie) automáticamente.
+
+**Idea clave:** el filtro bloquea todas las etiquetas HTML conocidas, pero no las custom
+(inventadas, tipo <xss>), porque no están en su lista. Un custom tag no hace nada solo, así
+que el reto es colgarle un evento y conseguir que se dispare sin interacción.
+
+**Las piezas:**
+  - <xss>                          → custom tag, pasa el filtro.
+  - onfocus=alert(document.cookie) → evento que salta al recibir foco.
+  - tabindex=1                     → hace el elemento enfocable (los custom no lo son por defecto).
+  - id=X + fragmento #X en la URL  → el navegador salta al elemento con ese id y lo enfoca al
+                                     cargar → dispara onfocus. (El id es sensible a mayúsculas: #X ≠ #x.)
+
+**Entrega (exploit server):** un <script> que redirige al bot a la URL del lab con el payload
+en el search y terminando en #X:
+~~~html
+<script>
+location = "https://LAB-ID.web-security-academy.net/?search=%3Cxss+id%3DX+onfocus%3Dalert%28document.cookie%29%20tabindex%3D1%3E#X";
+</script>
+~~~
+
+**Errores por el camino:**
+1. Primer payload con un document.cookie suelto como atributo (no hacía nada); el handler va
+   completo: onfocus=alert(document.cookie).
+2. Faltaba tabindex → sin él, el #X no enfoca nada.
+3. location sin comillas (es un string) y URL sin ?search ni #X.
+4. Espacio de más antes del #X y un + sobrante: limpieza de encoding.
+5. (El importante) Releer el enunciado: pedía alert(document.cookie), no print(). Corregido
+   antes de entregar.
+
+**Patrón madre:** cuando bloquean lo conocido, usa lo que no está en la lista (custom tags).
+Y colar el evento no basta: hay que poder DISPARARLO — aquí, foco forzado con tabindex +
+fragmento #id en la URL.
