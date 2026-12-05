@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-03)
+## 📍 Estado actual (actualizado: 2026-12-05)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Exploiting XSS to bypass CSRF defenses (03-12)
+- **Último lab:** Reflected XSS into HTML context with most tags and attributes blocked (05-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1485,3 +1485,37 @@ haría falta application/x-www-form-urlencoded.
 **Patrón madre:** un token CSRF solo protege si el atacante no puede leerlo. Con un XSS en
 la sesión de la víctima, cualquier token de cliente es legible → la protección CSRF por
 token no resiste a un XSS. XSS = game over.
+
+### 2026-05-12 — Lab: Reflected XSS into HTML context with most tags and attributes blocked
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** HTML body · **Defensa:** filtro de tags/atributos (allowlist)
+
+**Objetivo:** ejecutar print() con casi todas las etiquetas y atributos bloqueados.
+
+**Método de la familia "filtros" (vale para los ~13 labs del bloque):** no inventar payloads,
+ENUMERAR qué deja pasar el filtro con Burp Intruder:
+  1. Pasada 1 — tags: §marcador§ en el nombre de etiqueta, lista de tags del cheat sheet de
+     PortSwigger como payloads. → etiqueta permitida: body.
+  2. Pasada 2 — eventos: fijar <body §x§=1>, lista de events. → evento útil: onresize.
+
+**Trampa 1 — el status no es la señal.** Todas las respuestas daban 200 (permitidas y
+bloqueadas). La diferencia estaba en la LONGITUD: las bloqueadas traen "not allowed" y miden
+distinto. Ordenar por Response length y confirmar leyendo la respuesta. (Patrón: verde ≠ limpio.)
+
+**Trampa 2 — pasar el filtro ≠ dispararse.** onbeforeinput pasaba el filtro pero exige que el
+usuario teclee en un editable → no disparable en el bot. onresize sí se puede forzar desde fuera.
+
+**Entrega (exploit server):** un iframe que apunta al lab con el payload y cambia su propio
+tamaño al cargar → fuerza el resize → dispara onresize en la víctima.
+~~~html
+<body onresize="print()">   <!-- payload reflejado -->
+
+<iframe src="https://LAB-ID.web-security-academy.net/?search=%3Cbody%20onresize%3Dprint()%3E"
+        onload="this.style.width='100px'"></iframe>
+~~~
+
+**Confirmación:** en el access log, el GET a /exploit/ vino de 10.0.3.83 con user-agent
+"(Victim)" — el bot real, no mi IP. Disparó en la víctima.
+
+**Patrón madre:** contra un allowlist, deja de adivinar y enumera. Dos preguntas en cadena:
+qué etiqueta pasa, y qué evento de esa etiqueta puedo DISPARAR (no solo colar). La
+herramienta (Intruder + cheat sheet) hace el trabajo pesado.
