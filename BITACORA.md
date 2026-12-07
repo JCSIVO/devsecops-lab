@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-07)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS in canonical link tag (07-12)
+- **Último lab:** Reflected XSS into a JavaScript string with single quote and backslash escaped (07-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1699,3 +1699,23 @@ por teclado, y al activarlo salta onclick.
 
 **Patrón madre:** "in X tag" → añade atributos a la etiqueta existente rompiendo su atributo, no
 inyectes una nueva. Para elementos no interactivos: accesskey + onclick = disparo por teclado.
+
+### Lab: Reflected XSS into a JavaScript string with single quote and backslash escaped
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** dentro de un string de JavaScript · **Defensa:** ' y \ escapados
+
+**Objetivo:** ejecutar alert() cuando el input cae en un string JS con ' y \ escapados.
+
+**Contexto real (view-source):**
+  var searchTerms = 'TU_INPUT';
+  document.write('<img src="/resources/images/tracker.gif?searchTerms='+encodeURIComponent(searchTerms)+'">');
+
+**Idea clave:** no se puede romper el string (la ' vuelve como \' y la \ como \\). En vez de
+pelear con el string, se sale del BLOQUE <script> entero con </script>: el parser HTML cierra el
+script en cuanto ve </script>, aunque esté dentro de un string de JS. Ya en contexto HTML, se
+inyecta un tag nuevo.
+
+**Payload (search):** </script><img src=1 onerror=alert(document.domain)>
+  → cierra el <script>, y el <img> con src inválido dispara onerror → alert.
+
+**Patrón madre:** si no puedes romper el contexto por dentro (string escapado), rompe el
+contenedor. </script> te saca de cualquier string JS porque el parser HTML prevalece.
