@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-07)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Stored XSS into anchor href attribute with double quotes HTML-encoded (07-12)
+- **Último lab:** Reflected XSS in canonical link tag (07-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1671,3 +1671,31 @@ necesitas salir: si tú eres el valor del href, basta con que sea una URL javasc
 **Patrón madre:** cuando el lab dice "into X attribute", busca dónde la aplicación TE deja
 controlar ese atributo directamente, en vez de inyectar la etiqueta entera. Si ya controlas el
 valor, no rompes comillas: necesitas un valor que ejecute (javascript:).
+
+### Lab: Reflected XSS in canonical link tag
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** href del <link rel=canonical> (en el <head>) · **Defensa:** elemento no interactivo, sin eventos directos
+
+**Objetivo:** ejecutar alert() inyectando en el canonical link tag, disparado por atajo de teclado.
+
+**Idea clave:** el query string se refleja dentro del href del <link rel="canonical" href='...'>.
+No se inyecta etiqueta nueva: se rompe el href (comilla simple ') y se cuelgan atributos en el
+PROPIO <link>: accesskey + onclick. El <link> no es clicable, pero accesskey lo hace activable
+por teclado, y al activarlo salta onclick.
+
+**Payload (en la URL):** ?'accesskey='X'onclick='alert(1)
+  → <link rel="canonical" href='...?' accesskey='X' onclick='alert(1)'>
+  → disparo en Mac: Ctrl+Alt(Option)+X.
+
+**Errores por el camino:**
+1. Intenté inyectar un <input accesskey onclick> nuevo → no era eso; hay que añadir atributos al
+   <link> que ya existe.
+2. No cerraba el href → accesskey quedaba DENTRO del href, no como atributo real (la tecla no hacía
+   nada). Fix: empezar el payload con ' para cerrar el href.
+3. Una comilla simple de más al final del alert rompía el parseo.
+4. (El que lo resolvió) Un ESPACIO (%20) entre accesskey='X' y onclick rompía el vector; pegándolos
+   sin espacio funcionó.
+
+**Verificación:** en view-source, confirmar que accesskey y onclick cuelgan del <link> (fuera del href).
+
+**Patrón madre:** "in X tag" → añade atributos a la etiqueta existente rompiendo su atributo, no
+inyectes una nueva. Para elementos no interactivos: accesskey + onclick = disparo por teclado.
