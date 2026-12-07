@@ -1648,27 +1648,3 @@ aparece dentro de value="MARCADOR". Luego probar " y ver si vuelve literal (romp
 **Patrón madre (atributo):** la pregunta es "¿puedo salir del atributo?". Si la " sobrevive,
 cierro el atributo y cuelgo un evento en la MISMA etiqueta. Cerrar la comilla "libera" el resto
 del tag para inyectar.
-
-### Lab: Reflected XSS into attribute with angle brackets HTML-encoded
-**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** atributo HTML (value de un input) · **Defensa:** <> encodeados, " NO
-
-**Objetivo:** ejecutar alert() cuando el input se refleja dentro del value de un atributo y los <> están HTML-encoded.
-
-**Idea clave:** el input cae dentro de value="..." de la <input> del buscador. Como los <>
-vuelven como &lt;/&gt;, NO puedo abrir etiqueta nueva. Pero la " NO está encodeada → cierro el
-value con una " y, al estar ya dentro de la <input>, añado un atributo nuevo (un evento) a esa
-misma etiqueta. No necesito tag nuevo: aprovecho el que ya hay.
-
-**Payload (en el search):** cell"autofocus onfocus="alert(1)"
-  → resultado: <input ... value="cell"autofocus onfocus="alert(1)"">
-  El autofocus fuerza el foco al cargar y dispara onfocus sin interacción.
-
-**Lección de método — el inspector engaña:** muestra el DOM ya DECODIFICADO, así que no se ve
-el encoding real. Para saber qué sobrevive hay que mirar la RESPONSE cruda (Burp / Ctrl+U), no el DOM.
-
-**Cómo "ver" el contexto:** buscar un marcador único y localizarlo en la respuesta cruda →
-aparece dentro de value="MARCADOR". Luego probar " y ver si vuelve literal (rompe) o &quot;.
-
-**Patrón madre (atributo):** la pregunta es "¿puedo salir del atributo?". Si la " sobrevive,
-cierro el atributo y cuelgo un evento en la MISMA etiqueta. Cerrar la comilla "libera" el resto
-del tag para inyectar.
