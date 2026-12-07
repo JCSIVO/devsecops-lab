@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-05)
+## 📍 Estado actual (actualizado: 2026-12-07)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS with event handlers and href attributes blocked (05-12, Expert)
+- **Último lab:** Reflected XSS with some SVG markup allowed (07-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1442,7 +1442,7 @@ function hax() {
 (self-POST, ya dominada) y me faltaba la captura; el fallo estaba en no distinguir
 las dos mitades.
 
-###  2026-03-12 — Lab: Exploiting XSS to bypass CSRF defenses
+###  2026-12-03 — Lab: Exploiting XSS to bypass CSRF defenses
 **Módulo:** XSS · **Tipo:** Stored · **Contexto:** HTML body · **Defensa:** token CSRF (bypaseada vía XSS)
 
 **Objetivo:** cambiar el email de la víctima, formulario protegido por token CSRF.
@@ -1600,3 +1600,27 @@ indirecta (SVG animate) en vez de escribirlo. Y el disparador puede ser interacc
 no solo un evento automático.
 
 **Nota:** el lab solo exige llamar a alert(); alert(1) o alert(document.cookie) resuelven igual.
+
+## 2026-12-07 — XSS: bloque de filtros (cont.)
+
+### Lab: Reflected XSS with some SVG markup allowed
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** HTML body · **Defensa:** filtro; solo algo de markup SVG permitido
+
+**Objetivo:** ejecutar alert() usando solo el markup SVG que el filtro deja pasar.
+
+**Método (el de siempre en filtros):** partiendo del tag permitido (svg), enumerar eventos con
+Burp Intruder y quedarse con el que pasa. → único evento que devolvía 200: onbegin.
+
+**Payload:**
+~~~html
+<svg><animatetransform onbegin=alert(1) attributeName=transform>
+~~~
+
+**Idea clave:** onbegin es un evento de animación SVG: salta cuando la animación COMIENZA, y las
+animaciones arrancan solas al cargar. Por eso este lab es más simple que el de href blocked —
+aquí NO hace falta clic ni interacción, el evento se dispara automáticamente. El
+attributeName=transform hace válido el <animatetransform> para que la animación exista y arranque.
+
+**Patrón madre:** mismo método de enumeración, pero ampliando el repertorio a los eventos
+específicos de SVG (onbegin, onend, onrepeat...) que las listas de eventos HTML clásicos suelen
+olvidar. Y distinguir: evento auto-disparado (onbegin, onload) vs evento que requiere clic.
