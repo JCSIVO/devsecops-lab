@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-07)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into attribute with angle brackets HTML-encoded (07-12)
+- **Último lab:** Stored XSS into anchor href attribute with double quotes HTML-encoded (07-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1648,3 +1648,26 @@ aparece dentro de value="MARCADOR". Luego probar " y ver si vuelve literal (romp
 **Patrón madre (atributo):** la pregunta es "¿puedo salir del atributo?". Si la " sobrevive,
 cierro el atributo y cuelgo un evento en la MISMA etiqueta. Cerrar la comilla "libera" el resto
 del tag para inyectar.
+
+### Lab: Stored XSS into anchor href attribute with double quotes HTML-encoded
+**Módulo:** XSS · **Tipo:** Stored · **Contexto:** atributo href de un <a> · **Defensa:** comillas dobles HTML-encoded
+
+**Objetivo:** ejecutar alert() a través del href del enlace que la web genera con el campo website del comentario.
+
+**Idea clave:** al rellenar el campo WEBSITE de un comentario, la web envuelve tu nombre en
+<a href="TU_WEBSITE">NOMBRE</a>. Ya controlas un href existente — no hace falta inyectar ninguna
+etiqueta. Las comillas dobles están encodeadas, así que NO puedes salir del href con "; pero no
+necesitas salir: si tú eres el valor del href, basta con que sea una URL javascript:.
+
+**Payload (campo website):** javascript:alert(1)
+  → la web genera: <a href="javascript:alert(1)">NOMBRE</a> → al pulsar el nombre, salta el alert.
+
+**Errores por el camino:**
+1. Lo intentaba por el campo NAME inyectando un <a> entero → todo se encodeaba (&lt;, &quot;),
+   callejón sin salida. El sitio correcto es WEBSITE (el único que acaba en un href).
+2. Puse el valor con comillas: "javascript:alert(1)" → href="&quot;...&quot;", URL inválida, no
+   dispara. Sin comillas → href válido.
+
+**Patrón madre:** cuando el lab dice "into X attribute", busca dónde la aplicación TE deja
+controlar ese atributo directamente, en vez de inyectar la etiqueta entera. Si ya controlas el
+valor, no rompes comillas: necesitas un valor que ejecute (javascript:).
