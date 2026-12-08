@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-08)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into a JS string with angle brackets & double quotes HTML-encoded and single quotes escapedv (08-12)
+- **Último lab:** Reflected XSS in a JavaScript URL with some characters blocked (Expert) (08-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1773,3 +1773,25 @@ el resultado da igual) pero LLAMA a alert() al hacerlo. Vale +, -, * ...
 
 **Patrón madre:** cuando escapan la ', ataca el escape: si el \ no se escapa a sí mismo, un \ tuyo
 neutraliza el del servidor. Y tras romper el string, une tu código con un operador o comenta la cola.
+
+### Lab: Reflected XSS in a JavaScript URL with some characters blocked (Expert)
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** URL javascript: (fetch del enlace "Back to Blog") · **Defensa:** postId validado + () y otros bloqueados
+
+**Objetivo:** llamar a alert() dentro de un javascript: URL con paréntesis bloqueados.
+
+**Técnicas (basado en el research de PortSwigger "XSS without parentheses and semi-colons"):**
+- Bypass de validación del postId con &: postId=3 (válido) + payload tras el &, que igual se refleja.
+- El navegador url-decodifica el javascript: URL al hacer clic → la ' viaja como %27 y rompe el string al activarse.
+- Se añaden argumentos al fetch(...) en vez de cerrar su ( (bloqueado): ' cierra el body, } cierra el objeto.
+- Llamar a función SIN paréntesis: onerror=alert + throw → el navegador llama a alert(mensaje) por ti.
+- Ejecutar un throw (sentencia) donde solo caben expresiones: se aloja en el cuerpo {} de una arrow function,
+  se asigna a toString, y window+'' fuerza la coerción → ejecuta la flecha → throw → onerror → alert.
+- /**/ como espacio.
+
+**Payload (postId):** 3&'},x=x=>{throw/**/onerror=alert,1337},toString=x,window+'',{x:'
+
+**Resultado:** alert muestra "Uncaught 1337" (onerror recibe el mensaje del error lanzado).
+
+**Patrón madre:** cuando bloquean () y ;, no se renuncia a ejecutar — se cambia de mecanismo:
+el motor del navegador llama funciones por ti (onerror, toString, coerciones). Conocer que la
+técnica EXISTE es el 90%; por eso leer la research es parte del trabajo.
