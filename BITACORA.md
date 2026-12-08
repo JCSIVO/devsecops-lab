@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-07)
+## 📍 Estado actual (actualizado: 2026-12-08)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into a JavaScript string with single quote and backslash escaped (07-12)
+- **Último lab:** Reflected XSS into a JavaScript string with angle brackets HTML encoded (08-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1719,3 +1719,34 @@ inyecta un tag nuevo.
 
 **Patrón madre:** si no puedes romper el contexto por dentro (string escapado), rompe el
 contenedor. </script> te saca de cualquier string JS porque el parser HTML prevalece.
+
+## 2026-12-08 — XSS into JavaScript
+
+### Lab: Reflected XSS into a JavaScript string with angle brackets HTML encoded
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** dentro de un string de JavaScript · **Defensa:** <> HTML-encoded (pero ' NO escapada)
+
+**Objetivo:** ejecutar alert() cuando el input cae en un string JS y los <> están HTML-encoded.
+
+**Contexto (view-source):**
+  var searchTerms = 'TU_INPUT';
+
+**Idea clave:** a diferencia del lab anterior (donde ' y \ estaban escapados y había que salir con
+</script>), aquí SOLO están encodeados los <>. La ' NO está escapada → se rompe el string de JS
+directamente con una '. No hace falta ninguna etiqueta, así que el encoding de <> es irrelevante.
+Pista del enunciado: menciona "angle brackets" pero NO la comilla.
+
+**Payload (search):** '-alert(1)-'
+  → var searchTerms = ''-alert(1)-'';
+  Queda como expresión JS válida: '' - alert(1) - '' (la comilla final del servidor empareja con la
+  mía). alert() se ejecuta.
+
+**Error por el camino:** al principio no neutralizaba la comilla de cierre que el servidor pega al
+final → JS inválido → no saltaba. Dos arreglos: comentar la cola con //, o integrar el alert en una
+expresión ('-alert(1)-').
+
+**Patrón madre (romper un string JS):** la línea ENTERA tiene que quedar como JS sintácticamente
+válido, incluido lo que el servidor añade detrás. O comentas la cola (//) o la integras en una
+expresión (-...-).
+
+**Nota URL-encode vs HTML-encode:** el URL-encode es transporte (el server lo decodifica); el
+HTML-encode (<> → &lt;) es la defensa. Aquí la defensa son los <>, que no necesito.
