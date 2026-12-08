@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-08)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into a JavaScript string with angle brackets HTML encoded (08-12)
+- **Último lab:** Reflected XSS into a JS string with angle brackets & double quotes HTML-encoded and single quotes escapedv (08-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1750,3 +1750,26 @@ expresión (-...-).
 
 **Nota URL-encode vs HTML-encode:** el URL-encode es transporte (el server lo decodifica); el
 HTML-encode (<> → &lt;) es la defensa. Aquí la defensa son los <>, que no necesito.
+
+### Lab: Reflected XSS into a JavaScript string with angle brackets and double quotes HTML-encoded and single quotes escaped
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** string de JavaScript · **Defensa:** <> y " HTML-encoded; ' escapada con \ (pero el \ NO se escapa a sí mismo)
+
+**Objetivo:** ejecutar alert() cuando la comilla simple está escapada.
+
+**Idea clave:** no puedo meter una ' directa porque el servidor la escapa (' → \'). PERO el
+backslash no se escapa a sí mismo. Si meto \', el servidor escapa mi ' con otro \, y queda \\':
+  - \\ = backslash literal (el escape queda neutralizado)
+  - ' = comilla SIN escapar → cierra el string
+Así cierro el string pese a la defensa. Se ataca el MECANISMO de escape, no la comilla directa.
+
+**Payload (search):** \'-alert(1)//
+  → var searchTerms = '\\'-alert(1)//';
+  → '\\' (string con un backslash) - alert(1) // ';
+  El - une el string cerrado con alert(1) en una expresión válida; alert() se ejecuta; // comenta la cola.
+
+**Sobre el "-":** es un operador que une string + alert(1) en UNA expresión. Sin operador,
+'texto' alert(1) es error de sintaxis. Con 'texto' - alert(1), JS evalúa la expresión (aritmética,
+el resultado da igual) pero LLAMA a alert() al hacerlo. Vale +, -, * ...
+
+**Patrón madre:** cuando escapan la ', ataca el escape: si el \ no se escapa a sí mismo, un \ tuyo
+neutraliza el del servidor. Y tras romper el string, une tu código con un operador o comenta la cola.
