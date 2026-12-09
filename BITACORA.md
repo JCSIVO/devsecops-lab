@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-08)
+## 📍 Estado actual (actualizado: 2026-12-09)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS in a JavaScript URL with some characters blocked (Expert) (08-12)
+- **Último lab:** Stored XSS into onclick event (angle brackets/double quotes encoded, single quotes/backslash escaped) (09-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1795,3 +1795,25 @@ neutraliza el del servidor. Y tras romper el string, une tu código con un opera
 **Patrón madre:** cuando bloquean () y ;, no se renuncia a ejecutar — se cambia de mecanismo:
 el motor del navegador llama funciones por ti (onerror, toString, coerciones). Conocer que la
 técnica EXISTE es el 90%; por eso leer la research es parte del trabajo.
+
+## 2026-12-09 — XSS into JavaScript
+
+### Lab: Stored XSS into onclick event with angle brackets and double quotes HTML-encoded and single quotes and backslash escaped
+**Módulo:** XSS · **Tipo:** Stored · **Contexto:** atributo de evento onclick · **Defensa:** <> y " HTML-encoded; ' y \ escapados (a nivel JS)
+
+**Objetivo:** ejecutar alert(document.domain) desde el campo website, reflejado en un onclick.
+
+**Idea clave:** el website cae dentro de un onclick="...'WEBSITE'...". Las defensas escapan ' y \ A
+NIVEL JS, pero el valor de un atributo HTML se DECODIFICA primero por el parser. Si meto la entidad
+HTML &apos; (= '), el parser la convierte en ' ANTES de que el motor JS vea la línea → rompo el
+string burlando el escape. No mando una ' (que escaparían), mando &apos;.
+
+**Payload (campo website):** http://&apos;-alert(document.domain)-&apos;
+  - http:// → pasa el pattern del campo (exige http:/https:)
+  - &apos; → el parser lo decodifica a ' → cierra el string del onclick
+  - -alert(document.domain)- → alert integrado en expresión con operadores (como en labs previos)
+  - &apos; final → deja el onclick sintácticamente válido
+
+**Patrón madre:** en atributos de evento, el valor se HTML-decodifica antes de ejecutarse como JS.
+Un escape a nivel JS (de ' y \) NO protege contra entidades HTML: &apos; / &#39; se convierten en '
+DESPUÉS del escape. Orden de capas: HTML-decode primero, JS después.
