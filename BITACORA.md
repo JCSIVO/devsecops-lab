@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-09)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Stored XSS into onclick event (angle brackets/double quotes encoded, single quotes/backslash escaped) (09-12)
+- **Último lab:** Reflected XSS into a template literal (...Unicode-escaped) (09-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1817,3 +1817,21 @@ string burlando el escape. No mando una ' (que escaparían), mando &apos;.
 **Patrón madre:** en atributos de evento, el valor se HTML-decodifica antes de ejecutarse como JS.
 Un escape a nivel JS (de ' y \) NO protege contra entidades HTML: &apos; / &#39; se convierten en '
 DESPUÉS del escape. Orden de capas: HTML-decode primero, JS después.
+
+### Lab: Reflected XSS into a template literal with angle brackets, single, double quotes, backslash and backticks Unicode-escaped
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** template literal (backticks) · **Defensa:** <>, ', ", \, ` todos Unicode-escaped
+
+**Objetivo:** ejecutar alert(document.domain) con el input dentro de un template literal.
+
+**Contexto:** var message = `Welcome, SEARCH_INPUT`;
+
+**Idea clave:** no hace falta romper NADA. Todos los caracteres de ruptura (<>, comillas, \, backtick)
+están Unicode-escapados → no puedes salir del template literal. PERO los template literals ejecutan
+las expresiones dentro de ${...}. Inyectas una sustitución y el motor la evalúa como JS, sin escapar
+ni cerrar nada.
+
+**Payload (search):** ${alert(document.domain)}
+  → `Welcome, ${alert(document.domain)}` → la sustitución ejecuta alert.
+
+**Patrón madre:** reconoce el contenedor. En un template literal no peleas por salir: usas su propia
+mecánica (${}) para ejecutar. A veces la "rotura" no es romper, es aprovechar una característica del contexto.
