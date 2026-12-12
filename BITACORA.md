@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-09)
+## 📍 Estado actual (actualizado: 2026-12-12)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS into a template literal (...Unicode-escaped) (09-12)
+- **Último lab:** Reflected XSS with AngularJS sandbox escape without strings (12-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1601,7 +1601,7 @@ no solo un evento automático.
 
 **Nota:** el lab solo exige llamar a alert(); alert(1) o alert(document.cookie) resuelven igual.
 
-## 2026-12-07 — XSS: bloque de filtros (cont.)
+### 2026-12-07 — XSS: bloque de filtros (cont.)
 
 ### Lab: Reflected XSS with some SVG markup allowed
 **Módulo:** XSS · **Tipo:** Reflected · **Contexto:** HTML body · **Defensa:** filtro; solo algo de markup SVG permitido
@@ -1720,7 +1720,7 @@ inyecta un tag nuevo.
 **Patrón madre:** si no puedes romper el contexto por dentro (string escapado), rompe el
 contenedor. </script> te saca de cualquier string JS porque el parser HTML prevalece.
 
-## 2026-12-08 — XSS into JavaScript
+### 2026-12-08 — XSS into JavaScript
 
 ### Lab: Reflected XSS into a JavaScript string with angle brackets HTML encoded
 **Módulo:** XSS · **Tipo:** Reflected · **Contexto:** dentro de un string de JavaScript · **Defensa:** <> HTML-encoded (pero ' NO escapada)
@@ -1796,7 +1796,7 @@ neutraliza el del servidor. Y tras romper el string, une tu código con un opera
 el motor del navegador llama funciones por ti (onerror, toString, coerciones). Conocer que la
 técnica EXISTE es el 90%; por eso leer la research es parte del trabajo.
 
-## 2026-12-09 — XSS into JavaScript
+### 2026-12-09 — XSS into JavaScript
 
 ### Lab: Stored XSS into onclick event with angle brackets and double quotes HTML-encoded and single quotes and backslash escaped
 **Módulo:** XSS · **Tipo:** Stored · **Contexto:** atributo de evento onclick · **Defensa:** <> y " HTML-encoded; ' y \ escapados (a nivel JS)
@@ -1835,3 +1835,33 @@ ni cerrar nada.
 
 **Patrón madre:** reconoce el contenedor. En un template literal no peleas por salir: usas su propia
 mecánica (${}) para ejecutar. A veces la "rotura" no es romper, es aprovechar una característica del contexto.
+
+### 2026-12-12 — XSS: AngularJS sandbox (CSTI)
+
+### Lab: Reflected XSS with AngularJS sandbox escape without strings (Expert)
+**Módulo:** XSS · **Tipo:** Reflected (client-side template injection) · **Contexto:** expresión AngularJS evaluada por $parse · **Defensa:** sin $eval, sin strings, sandbox AngularJS 1.4.4
+
+**Objetivo:** ejecutar alert() escapando el sandbox de AngularJS sin $eval ni strings.
+
+**Mecanismo (la clave):** cada parámetro de la URL se mete en `var key = '<NOMBRE_DEL_PARAM>'` y luego
+`$parse(key)($scope.query)` lo evalúa → el NOMBRE del parámetro se evalúa como expresión AngularJS.
+Por eso el payload va en la URL como 2º parámetro (?search=1&PAYLOAD=1), no en el search box.
+
+**Piezas del escape:**
+- Sin strings → toString().constructor = String (sin comillas); fromCharCode(...) construye cadenas por códigos.
+- Romper el sandbox → toString().constructor.prototype.charAt=[].join (sobrescribe charAt, que el sandbox usa).
+- Sin $eval → el filtro orderBy evalúa su expresión-predicado (motor de ejecución alternativo).
+- El %3d de la URL = el "=" de charAt=, encodeado para que no se lea como separador de parámetro.
+
+**Payload usado:**
+?search=1&toString().constructor.prototype.charAt%3d[].join;[1]|orderBy:toString().constructor.fromCharCode(120,61,49,125,32,125,32,125,59,97,108,101,114,116,40,49,41,47,47)=1
+  fromCharCode(...) = "x=1} } };alert(1)//" → las } } } cierran el wrapper del sandbox, alert(1) ejecuta, // comenta.
+  (Alternativa equivalente: fromCharCode de "x=alert(1)" → 120,61,97,108,101,114,116,40,49,41)
+
+**Problema de entorno (patrón confirmado):** en el navegador normal AngularJS no cargaba (el {{value}}
+salía literal = sin bootstrap; peticiones failed/canceled). Resuelto vía Burp Suite. "Sospecha del
+entorno antes que del método".
+
+**Patrón madre:** en CSTI, no rompes HTML — escapas el sandbox del framework con su propia maquinaria
+(charAt, orderBy, toString, constructor, fromCharCode). Y si no ejecuta estando todo bien, sospecha de
+que el framework haya cargado.
