@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-12)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS with AngularJS sandbox escape without strings (12-12)
+- **Último lab:** Reflected XSS with AngularJS sandbox escape and CSP (12-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1865,3 +1865,36 @@ entorno antes que del método".
 **Patrón madre:** en CSTI, no rompes HTML — escapas el sandbox del framework con su propia maquinaria
 (charAt, orderBy, toString, constructor, fromCharCode). Y si no ejecuta estando todo bien, sospecha de
 que el framework haya cargado.
+
+### Lab: Reflected XSS with AngularJS sandbox escape and CSP (Expert)
+**Módulo:** XSS · **Tipo:** Reflected (CSTI) · **Contexto:** expresión AngularJS en el h1 (ng-app ng-csp) · **Defensa:** CSP + sandbox AngularJS 1.4.4
+
+**Objetivo:** bypass de CSP + escape del sandbox + alert(document.cookie) de la víctima.
+
+**Bypass de CSP (la clave):** la CSP bloquea <script> inline, pero una DIRECTIVA de AngularJS es un
+atributo HTML, no un script inline → la CSP la deja pasar y Angular ejecuta su expresión. No se inyecta
+un <script>, se inyecta un elemento con una directiva de evento (ng-focus).
+
+**Piezas (reutilizando trucos previos):**
+- Elemento con directiva: <input id=x ng-focus=...> (CSP lo permite).
+- Auto-disparo: id=x + fragmento #x → fuerza el foco → salta ng-focus (truco del lab de custom tags).
+- Escape del sandbox (modo ng-csp, strings SÍ permitidos → sin fromCharCode):
+  $event.composedPath()|orderBy:'(z=alert)(document.cookie)'
+  composedPath() da un array; orderBy evalúa su predicado string vía $parse; (z=alert) asigna alert a z
+  y (document.cookie) lo llama → alert(document.cookie).
+
+**Payload (search):** <input id=x ng-focus=$event.composedPath()|orderBy:'(z=alert)(document.cookie)'>#x
+
+**Entrega (exploit server, cookie de la víctima):**
+~~~html
+<script>
+location = "https://LAB-ID.web-security-academy.net/?search=<input id=x ng-focus=$event.composedPath()|orderBy:'(z=alert)(document.cookie)'>#x";
+</script>
+~~~
+
+**Error por el camino:** la cadena del location no estaba cerrada (faltaba la " final) → string sin
+terminar → script no ejecutaba. Releído varias veces sin verlo. Lección: releer no es revisar; cuenta
+comillas/paréntesis o usa ojos frescos.
+
+**Patrón madre:** contra CSP, no pelees por inyectar scripts — busca lo que la política SÍ permite
+(atributos, directivas de framework) y ejecútalo por ahí. La CSP controla scripts, no la lógica del framework.
