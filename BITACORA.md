@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-12)
+## 📍 Estado actual (actualizado: 2026-12-15)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS with AngularJS sandbox escape and CSP (12-12)
+- **Último lab:** Stored DOM XSS (12-15)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1898,3 +1898,58 @@ comillas/paréntesis o usa ojos frescos.
 
 **Patrón madre:** contra CSP, no pelees por inyectar scripts — busca lo que la política SÍ permite
 (atributos, directivas de framework) y ejecútalo por ahí. La CSP controla scripts, no la lógica del framework.
+
+### 2026-12-15 — XSS: DOM-based
+
+### Lab: Reflected DOM XSS
+**Módulo:** XSS · **Tipo:** DOM-based (híbrido: source reflejado por el servidor, sink en el cliente) · **Defensa:** el servidor escapa las comillas
+
+**Objetivo:** ejecutar alert() aprovechando que el JS cliente evalúa la respuesta del servidor.
+
+**Source → Sink:**
+- Source: el searchTerm, reflejado por el servidor dentro de un JSON de respuesta.
+- Sink: eval('var searchResultsObj = ' + this.responseText) → el JS cliente evalúa TODA la respuesta
+  como código. Cualquier JS que cuele dentro del JSON se ejecuta.
+
+**Idea clave:** como se evalúa el JSON entero, rompiendo el string del searchTerm e inyectando JS se
+ejecuta. El servidor escapa la " pero no la \ → truco de la barra invertida (igual que el onclick): mi \
+neutraliza el escape del servidor y libera la ".
+
+**Payload (search):** \"-alert(1)}//
+  - \"        → la barra libera la comilla y cierra el string del searchTerm
+  - -alert(1) → integra el alert en una expresión válida (operador)
+  - }         → cierra el objeto que eval espera
+  - //        → comenta la cola del JSON que sobra
+
+**Patrón madre:** en DOM XSS el sink está en el cliente. Si el sink es eval (o similar) sobre datos que
+controlas, el juego es inyectar JS válido en ese flujo. Las técnicas de escape (barra, operador, //) se
+reutilizan de los labs de contexto JavaScript.
+
+---
+
+### Lab: Stored DOM XSS
+**Módulo:** XSS · **Tipo:** Stored DOM-based · **Contexto:** sink innerHTML · **Defensa:** escapeHTML() — pero MAL implementada
+
+**Objetivo:** ejecutar alert() desde un comentario almacenado, insertado vía innerHTML.
+
+**Source → Sink:**
+- Source: el comentario almacenado (campo Name/author o body).
+- Sink: firstPElement.innerHTML / commentBodyPElement.innerHTML = escapeHTML(...) → innerHTML parsea HTML.
+
+**El bug (la clave):** la función de escape está rota:
+  function escapeHTML(html){ return html.replace('<','&lt;').replace('>','&gt;'); }
+  String.replace con un STRING (no regex global) reemplaza SOLO la primera ocurrencia → solo se escapa el
+  primer < y el primer >; el resto pasa sin escapar a innerHTML.
+
+**Truco:** anteponer un <> señuelo que gasta el único escape, y la etiqueta real sobrevive:
+  Payload (campo comentario o Name): <><img src=1 onerror=alert(1)>
+  → tras el escape: &lt;&gt;<img src=1 onerror=alert(1)> → el <img> queda vivo → onerror → alert.
+
+**Por qué el website NO era el vector:** va por setAttribute("href", ...) → al re-serializar con innerHTML
+las comillas del atributo se encodean → no se puede romper. (El javascript:/href era la técnica de otro lab.)
+
+**Patrón madre:** que exista "un escapeHTML" no significa que proteja — hay que leer CÓMO está implementado.
+Un .replace sin regex global (/g) o replaceAll solo escapa la primera ocurrencia: agujero.
+
+**Lección de método:** leer TODO el JS del flujo, no solo la línea del sink. El bug estaba en una función
+helper fuera de pantalla. Búsqueda global (Cmd+Shift+F en Sources) para encontrar las definiciones.
