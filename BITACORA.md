@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-15)
+## 📍 Estado actual (actualizado: 2026-12-16)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Stored DOM XSS (12-15)
+- **Último lab:** DOM XSS in document.write sink using source location.search (12-16)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1953,3 +1953,29 @@ Un .replace sin regex global (/g) o replaceAll solo escapa la primera ocurrencia
 
 **Lección de método:** leer TODO el JS del flujo, no solo la línea del sink. El bug estaba en una función
 helper fuera de pantalla. Búsqueda global (Cmd+Shift+F en Sources) para encontrar las definiciones.
+
+### 2026-12-16 — XSS: DOM-based (cont.)
+
+### Lab: DOM XSS in document.write sink using source location.search
+**Módulo:** XSS · **Tipo:** DOM-based · **Contexto:** document.write → atributo src de un <img> · **Defensa:** ninguna (document.write directo)
+
+**Objetivo:** ejecutar alert() vía el sink document.write alimentado por location.search.
+
+**Source → Sink:**
+- Source: location.search → URLSearchParams.get('search') (el parámetro search de la URL).
+- Sink: document.write('<img src="...searchTerms='+query+'">') → escribe HTML sin sanitizar.
+
+**Idea clave:** query cae dentro del src de un <img>, entre comillas. Cierras el atributo y el tag y añades
+un elemento nuevo que auto-dispara. document.write parsea el HTML que escribes.
+
+**Payload (search):** "><svg onload=alert(1)>
+  - "   → cierra el atributo src
+  - >   → cierra la etiqueta <img
+  - <svg onload=alert(1)> → elemento nuevo; onload salta solo al renderizar → alert
+
+**Nota:** los () NO estaban bloqueados; solo se veían como %28/%29 URL-encodeados en la URL, pero
+URLSearchParams.get() los decodifica a () antes del document.write, así que alert(1) corre bien. El SVG
+onload es el vector correcto para el contexto document.write/img (auto-dispara sin interacción).
+
+**Patrón madre:** DOM XSS con source location.search → sink document.write: identifica en qué contexto HTML
+cae tu query (aquí, atributo de un img), rómpelo e inyecta un tag auto-disparado (svg onload / img onerror).
