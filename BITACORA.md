@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-16)
+## 📍 Estado actual (actualizado: 2026-12-17)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** DOM XSS in document.write sink using source location.search (12-16)
+- **Último lab:** DOM XSS in innerHTML sink using source location.search  (12-17)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -1979,3 +1979,42 @@ onload es el vector correcto para el contexto document.write/img (auto-dispara s
 
 **Patrón madre:** DOM XSS con source location.search → sink document.write: identifica en qué contexto HTML
 cae tu query (aquí, atributo de un img), rómpelo e inyecta un tag auto-disparado (svg onload / img onerror).
+
+### 2026-12-17 — XSS: DOM-based
+
+### Lab: DOM XSS in document.write sink using source location.search inside a select element
+**Módulo:** XSS · **Tipo:** DOM-based · **Contexto:** document.write → dentro de un <select> (en un <option>) · **Defensa:** ninguna
+
+**Objetivo:** ejecutar alert() vía document.write, con el input dentro de un <select>.
+
+**Source → Sink:**
+- Source: location.search → URLSearchParams.get('storeId').
+- Sink: document.write('<option selected>'+store+'</option>') dentro de un <select>.
+
+**El giro:** mismo source/sink (location.search → document.write), pero el input cae DENTRO de un <select>.
+Un <select> solo procesa <option>s; un <img>/<svg> inyectado ahí dentro no se dispara. Hay que SALIR primero.
+
+**Payload (parámetro storeId en la URL):** </select><svg onload=alert(1)>
+  - </select> → cierra el select (y el <option> abierto de paso) → contexto HTML normal
+  - <svg onload=alert(1)> → elemento auto-disparado, ya fuera del select → alert
+
+**Patrón madre:** mismo source/sink, pero EL CONTEXTO MANDA. Antes de inyectar, sal del contenedor que
+neutraliza tu tag (un <select> solo renderiza <option>s).
+
+---
+
+### Lab: DOM XSS in innerHTML sink using source location.search
+**Módulo:** XSS · **Tipo:** DOM-based · **Contexto:** sink innerHTML (elemento de resultados) · **Defensa:** ninguna
+
+**Objetivo:** ejecutar alert() vía innerHTML alimentado por location.search.
+
+**Source → Sink:**
+- Source: location.search → el parámetro search.
+- Sink: element.innerHTML = searchTerm → parsea HTML.
+
+**Payload (search):** <svg onload=alert(1)>
+  innerHTML parsea el HTML; el <svg onload> auto-dispara. (Nota: innerHTML NO ejecuta un <script> inyectado,
+  por eso se usa un tag con evento auto-disparado: svg onload / img onerror.)
+
+**Patrón madre:** sink innerHTML en contexto HTML normal = inyección directa de tag auto-disparado. No hace
+falta romper ni cerrar nada (no estás dentro de un atributo ni de un select): el tag entra tal cual.
