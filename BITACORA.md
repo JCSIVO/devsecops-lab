@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-17)
+## 📍 Estado actual (actualizado: 2026-12-19)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** DOM XSS in innerHTML sink using source location.search  (12-17)
+- **Último lab:** DOM XSS in jQuery anchor href attribute sink using location.search source   (12-19)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -2018,3 +2018,26 @@ neutraliza tu tag (un <select> solo renderiza <option>s).
 
 **Patrón madre:** sink innerHTML en contexto HTML normal = inyección directa de tag auto-disparado. No hace
 falta romper ni cerrar nada (no estás dentro de un atributo ni de un select): el tag entra tal cual.
+
+### 2026-12-19 — XSS: DOM-based (cont.)
+
+### Lab: DOM XSS in jQuery anchor href attribute sink using location.search source
+**Módulo:** XSS · **Tipo:** DOM-based · **Contexto:** sink jQuery .attr("href", ...) en el enlace "Back" · **Defensa:** ninguna
+
+**Objetivo:** ejecutar alert(document.cookie) a través del href del enlace Back.
+
+**Source → Sink:**
+- Source: location.search → parámetro returnPath.
+- Sink: $('#backLink').attr("href", returnPath) → pone el valor como href del enlace.
+
+**Idea clave:** si el href del enlace es un javascript: URL, al PULSAR el enlace se ejecuta. No es
+auto-disparo: requiere clic.
+
+**Payload (URL):** ?returnPath=javascript:alert(document.cookie)  → luego clic en "Back".
+
+**Error por el camino:** usé returnUrl en vez de returnPath (el nombre real del parámetro en el código).
+Al no coincidir, .get() devolvía null y no pasaba nada. Lección: leer el source EXACTO — el nombre del
+parámetro importa carácter a carácter.
+
+**Patrón madre:** sink = atributo href vía jQuery .attr(). Lo controlas directamente → un javascript: URL
+ejecuta al hacer clic. Y siempre: confirma el nombre exacto del source (parámetro) en el código.
