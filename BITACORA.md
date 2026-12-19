@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-19)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** DOM XSS in jQuery anchor href attribute sink using location.search source   (12-19)
+- **Último lab:** DOM XSS in jQuery selector sink using a hashchange event (12-19)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -2041,3 +2041,31 @@ parámetro importa carácter a carácter.
 
 **Patrón madre:** sink = atributo href vía jQuery .attr(). Lo controlas directamente → un javascript: URL
 ejecuta al hacer clic. Y siempre: confirma el nombre exacto del source (parámetro) en el código.
+
+### Lab: DOM XSS in jQuery selector sink using a hashchange event
+**Módulo:** XSS · **Tipo:** DOM-based · **Contexto:** selector jQuery (jQuery 1.8.2) alimentado por location.hash · **Defensa:** ninguna
+
+**Objetivo:** llamar a print() mediante el manejador de hashchange.
+
+**Source → Sink:**
+- Source: location.hash → decodeURIComponent(location.hash.slice(1)).
+- Sink: $('section.blog-list h2:contains(' + hash + ')') → selector de jQuery.
+
+**Por qué es vulnerable:** el hash va sin sanitizar a $(). En jQuery < 1.9 (aquí 1.8.2), si lo que pasas a
+$() contiene <...>, jQuery lo interpreta como HTML y CREA el elemento (ambigüedad selector/HTML). Así,
+<img src=1 onerror=print(1)> dentro del selector → jQuery crea un <img> → src=1 falla → onerror → print().
+
+**Por qué el iframe:** el código corre en el handler de hashchange, que SOLO se dispara cuando el hash
+CAMBIA después de cargar. Si visitas directamente .../#<img...>, el hash ya está al cargar y hashchange NO
+salta. El iframe carga con hash vacío (#), y en onload hace this.src+='<img...>' → cambia el hash tras
+cargar → dispara hashchange → ejecuta.
+
+**Payload (exploit server):**
+~~~html
+<iframe src="https://LAB-ID.web-security-academy.net/#" onload="this.src+='<img src=1 onerror=print(1)>'"></iframe>
+~~~
+Store → Deliver to victim.
+
+**Patrón madre:** un selector de jQuery en versión vieja es un sink (crea HTML si ve <). Y si el sink vive
+en un evento (hashchange), hay que DISPARAR ese evento: el iframe que cambia su propio hash en onload es el
+clásico para forzar un hashchange en la víctima.
