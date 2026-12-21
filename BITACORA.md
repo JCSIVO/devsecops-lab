@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-19)
+## 📍 Estado actual (actualizado: 2026-12-21)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** DOM XSS in jQuery selector sink using a hashchange event (12-19)
+- **Último lab:** DOM XSS in AngularJS expression with angle brackets and double quotes HTML-encoded (12-21)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -2069,3 +2069,29 @@ Store → Deliver to victim.
 **Patrón madre:** un selector de jQuery en versión vieja es un sink (crea HTML si ve <). Y si el sink vive
 en un evento (hashchange), hay que DISPARAR ese evento: el iframe que cambia su propio hash en onload es el
 clásico para forzar un hashchange en la víctima.
+
+### 2026-12-21 — XSS: DOM-based / CSTI
+
+### Lab: DOM XSS in AngularJS expression with angle brackets and double quotes HTML-encoded
+**Módulo:** XSS · **Tipo:** DOM-based (client-side template injection) · **Contexto:** expresión AngularJS (v1.7.7) · **Defensa:** <> y " HTML-encoded (irrelevante aquí)
+
+**Objetivo:** ejecutar alert() con el input evaluado como expresión de AngularJS.
+
+**Source → Sink:** el search se evalúa como expresión Angular dentro del ng-app → {{7*7}} devuelve 49 (CSTI confirmado).
+
+**Idea clave:** AngularJS 1.7.7 → el sandbox de expresiones se eliminó en 1.6, así que NO hay sandbox que
+escapar (nada de charAt/orderBy del 1.4.4). Y como se inyecta una expresión {{...}}, los <> y " encodeados
+NO importan: no hacen falta etiquetas HTML.
+
+**Payload (search):** {{$on.constructor('alert(1)')()}}
+  - $on → método del scope (una función)
+  - $on.constructor → el constructor Function
+  - Function('alert(1)')() → crea y ejecuta una función con cuerpo alert(1)
+
+**Patrón madre (ejecución desde cualquier expresión JS):** algo.constructor('código')() = constructor
+Function → ejecución arbitraria. En Angular sin sandbox (1.6+), game over directo.
+
+**Lección de método:** para XSS no se lee todo el JS línea a línea — se SONDEA el comportamiento.
+Fingerprint (ng-app, versión) + 3 sondas ({{7*7}}, ', <>) dan el contexto y los filtros más rápido que el
+código fuente. {{7*7}} → 49 dio más info que todo el rato leyendo. Leer código (dirigido a sinks) se reserva
+para DOM de lógica (eval / innerHTML / escapeHTML roto), no para esto.
