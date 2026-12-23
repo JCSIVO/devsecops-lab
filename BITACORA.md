@@ -2,7 +2,7 @@
 
 ## 📍 Estado actual (actualizado: 2026-12-23)
 - **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS protected by very strict CSP, with dangling markup attack (23-12, Expert)
+- **Último lab:** Reflected XSS protected by very strict CSP, with dangling markup attack (23-12, Practitioner)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
 
 ## 🗂️ Índice
@@ -2098,7 +2098,7 @@ para DOM de lógica (eval / innerHTML / escapeHTML roto), no para esto.
 
 ### 2026-12-23 — XSS: CSP + dangling markup / form hijacking
 
-### Lab: Reflected XSS protected by very strict CSP, with dangling markup attack (Expert)
+### Lab: Reflected XSS protected by very strict CSP, with dangling markup attack (Practitioner)
 **Módulo:** XSS · **Tipo:** Reflected + form hijacking · **Contexto:** email reflejado en el value de la <input> de /my-account · **Defensa:** CSP estricta (bloquea scripts Y subrecursos externos)
 
 **Objetivo:** exfiltrar el token CSRF de la víctima y usarlo para cambiar su email a hacker@evil-user.net.
