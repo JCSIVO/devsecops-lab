@@ -1,9 +1,9 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
 ## 📍 Estado actual (actualizado: 2026-12-23)
-- **Módulo en curso:** XSS ▶️ → siguiente: **CSRF**
-- **Último lab:** Reflected XSS protected by very strict CSP, with dangling markup attack (23-12, Practitioner)
-- **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ▶️ · CSRF · SSRF · XXE
+- **Módulo en curso:** CSRF ▶️ → siguiente: **SSRF**
+- **Último lab:** Reflected XSS protected by CSP, with CSP bypass (23-12, Expert)
+- **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ✅ · CSRF ▶️ · SSRF · XXE
 
 ## 🗂️ Índice
 - [⚙️ Setup · Docker · pipeline DevSecOps](#mod-setup)  ·  *19 sep – 9 oct*
@@ -15,7 +15,7 @@
   - [· Other mechanisms (4)](#auth-other)
 - [🪙 JWT attacks ✅](#mod-jwt)  ·  *8 – 17 nov*
 - [🔑 OAuth 2.0 ✅](#mod-oauth)  ·  *18 – 26 nov*
-- [💥 XSS ▶️](#mod-xss)  ·  *28 nov –*
+- [💥 XSS ▶️](#mod-xss)  ·  *28 nov – 23 dic*
 
 
 <a id="mod-setup"></a>
@@ -2148,3 +2148,28 @@ if (p.has('csrf')) {
 **Patrón madre:** CSP estricta → no ejecutas, exfiltras. Si el dangling por subrecurso está bloqueado, el
 FORM HIJACKING (cerrar el form y reabrir uno tuyo que captura el token) lo sortea: un envío de formulario no
 es un subrecurso. Y robar un token suele ser el paso 1 de 2 — luego se USA.
+
+### Lab: Reflected XSS protected by CSP, with CSP bypass (Expert)
+**Módulo:** XSS · **Tipo:** Reflected · **Contexto:** CSP controlable desde un parámetro · **Defensa:** CSP (script-src 'self') — bypaseada
+
+**Objetivo:** ejecutar alert() saltándose la CSP. (Solo en Chrome.)
+
+**La grieta:** la cabecera CSP se construye metiendo el parámetro token dentro del report-uri:
+  ...; script-src 'self'; ...; report-uri /csp-report?token=[TU_TOKEN]
+Como el token va al final y las directivas se separan por ';', inyectando un ';' terminas el report-uri y
+añades una directiva nueva a tu gusto.
+
+**El truco (Chrome-only):** script-src-elem 'unsafe-inline'. En Chrome, script-src-elem tiene prioridad sobre
+script-src para las etiquetas <script>. Añadiéndola, tu <script> inline se ejecuta pese al script-src 'self'.
+
+**Ataque (dos parámetros):**
+  - search = <script>alert(1)</script>          (el XSS reflejado)
+  - token  = ;script-src-elem 'unsafe-inline'    (debilita la CSP)
+  URL: /?search=<script>alert(1)</script>&token=;script-src-elem 'unsafe-inline'
+
+**Herramienta:** Repeater CONFIRMA que la CSP acepta la directiva inyectada (ves la cabecera cambiada), pero
+NO ejecuta JS → el alert se dispara cargando la URL en Chrome.
+
+**Patrón madre:** contra una CSP, lee la política y busca si alguna parte es controlable por ti. Si puedes
+inyectar en la CSP, no la rompes de frente: le AÑADES una directiva que la debilita. Conocer las directivas
+y sus precedencias es el arma.
