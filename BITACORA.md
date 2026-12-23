@@ -15,7 +15,7 @@
   - [· Other mechanisms (4)](#auth-other)
 - [🪙 JWT attacks ✅](#mod-jwt)  ·  *8 – 17 nov*
 - [🔑 OAuth 2.0 ✅](#mod-oauth)  ·  *18 – 26 nov*
-- [💥 XSS ▶️](#mod-xss)  ·  *28 nov – 23 dic*
+- [💥 XSS ✅](#mod-xss)  ·  *28 nov – 23 dic*
 
 
 <a id="mod-setup"></a>
