@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-23)
+## 📍 Estado actual (actualizado: 2026-12-25)
 - **Módulo en curso:** CSRF ▶️ → siguiente: **SSRF**
-- **Último lab:** Reflected XSS protected by CSP, with CSP bypass (23-12, Expert)
+- **Último lab:** CSRF vulnerability with no defenses (25-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ✅ · CSRF ▶️ · SSRF · XXE
 
 ## 🗂️ Índice
@@ -16,6 +16,7 @@
 - [🪙 JWT attacks ✅](#mod-jwt)  ·  *8 – 17 nov*
 - [🔑 OAuth 2.0 ✅](#mod-oauth)  ·  *18 – 26 nov*
 - [💥 XSS ✅](#mod-xss)  ·  *28 nov – 23 dic*
+- [🎭 CSRF ▶️](#mod-csrf)  ·  *25 dic – …*
 
 
 <a id="mod-setup"></a>
@@ -2173,3 +2174,32 @@ NO ejecuta JS → el alert se dispara cargando la URL en Chrome.
 **Patrón madre:** contra una CSP, lee la política y busca si alguna parte es controlable por ti. Si puedes
 inyectar en la CSP, no la rompes de frente: le AÑADES una directiva que la debilita. Conocer las directivas
 y sus precedencias es el arma.
+
+<a id="mod-csrf"></a>
+
+### 2026-12-25 — CSRF
+
+### Lab: CSRF vulnerability with no defenses
+**Módulo:** CSRF · **Nivel:** Apprentice · **Defensa:** ninguna
+
+**Objetivo:** cambiar el email de la víctima mediante CSRF, sin ninguna protección.
+
+**Idea clave:** el endpoint change-email (POST) no valida nada (ni token CSRF, ni SameSite, ni Referer), así
+que una página externa puede enviar el formulario en nombre de la víctima (sus cookies viajan solas).
+
+**PoC (exploit server):**
+~~~html
+<form action="https://LAB/my-account/change-email" method="POST">
+  <input type="hidden" name="email" value="pwned@evil-user.net">
+</form>
+<script>document.forms[0].submit();</script>
+~~~
+El form se auto-envía al cargar → la víctima logueada cambia su email sin saberlo.
+
+**Errores por el camino:** placeholders de la doc — vulnerable-website.com (dominio real) y /email/change
+(el endpoint real era /my-account/change-email). Lección: verifica el action y los name reales del formulario
+objetivo, no copies el ejemplo genérico.
+
+**Patrón madre:** CSRF = conseguir que el navegador de la víctima envíe una petición de cambio de estado CON
+sus cookies, desde un sitio que tú controlas. Si el endpoint no verifica el origen (token/SameSite/Referer),
+un form auto-enviado basta.
