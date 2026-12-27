@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-25)
+## 📍 Estado actual (actualizado: 2026-12-27)
 - **Módulo en curso:** CSRF ▶️ → siguiente: **SSRF**
-- **Último lab:** CSRF vulnerability with no defenses (25-12)
+- **Último lab:** CSRF where token validation depends on request method (27-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ✅ · CSRF ▶️ · SSRF · XXE
 
 ## 🗂️ Índice
@@ -2203,3 +2203,30 @@ objetivo, no copies el ejemplo genérico.
 **Patrón madre:** CSRF = conseguir que el navegador de la víctima envíe una petición de cambio de estado CON
 sus cookies, desde un sitio que tú controlas. Si el endpoint no verifica el origen (token/SameSite/Referer),
 un form auto-enviado basta.
+
+### 📆 2026-12-27 — CSRF (bypass de validación de token)
+
+### Lab: CSRF where token validation depends on request method
+**Módulo:** CSRF · **Nivel:** Practitioner · **Defensa:** token CSRF validado SOLO en POST
+
+**Objetivo:** cambiar el email de la víctima saltándose la validación del token.
+
+**Idea clave:** el servidor valida el token CSRF en POST, pero NO en GET. Cambias el método a GET y el token
+deja de comprobarse → no necesitas token.
+
+**PoC (exploit server):** form SIN method (→ GET por defecto) y SIN token, solo el email:
+~~~html
+<form action="https://LAB-ID.web-security-academy.net/my-account/change-email">
+  <input type="hidden" name="email" value="pwned@evil.net">
+</form>
+<script>document.forms[0].submit();</script>
+~~~
+→ GET /my-account/change-email?email=... sin csrf → cambia el email.
+
+**Errores por el camino (reconocidos):**
+1. Dejé el token CSRF en el form → justo lo que NO hace falta (el truco es que GET no lo valida).
+2. Olvidé mi lab-ID real en el action → "recurso no encontrado" al enviar.
+
+**Patrón madre:** si una protección CSRF solo se aplica a un método (POST), prueba el OTRO (GET). Muchas
+validaciones se saltan cambiando el verbo HTTP. Y siempre: dominio real + sin token en el bypass. Un 404 =
+revisa la URL antes que la lógica.
