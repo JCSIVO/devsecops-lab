@@ -1,8 +1,8 @@
 # Bitácora de Aprendizaje — DevSecOps Lab
 
-## 📍 Estado actual (actualizado: 2026-12-27)
+## 📍 Estado actual (actualizado: 2026-12-29)
 - **Módulo en curso:** CSRF ▶️ → siguiente: **SSRF**
-- **Último lab:** CSRF where token validation depends on request method (27-12)
+- **Último lab:** CSRF where token validation depends on token being present (29-12)
 - **Progreso Fase 1:** SQLi ✅ · Access Control ✅ · Authentication ✅ · JWT ✅ · OAuth ✅ · XSS ✅ · CSRF ▶️ · SSRF · XXE
 
 ## 🗂️ Índice
@@ -2230,3 +2230,28 @@ deja de comprobarse → no necesitas token.
 **Patrón madre:** si una protección CSRF solo se aplica a un método (POST), prueba el OTRO (GET). Muchas
 validaciones se saltan cambiando el verbo HTTP. Y siempre: dominio real + sin token en el bypass. Un 404 =
 revisa la URL antes que la lógica.
+### 2026-12-29 — CSRF (bypass de validación de token)
+
+### Lab: CSRF where token validation depends on token being present
+**Módulo:** CSRF · **Nivel:** Practitioner · **Defensa:** token validado SOLO si está presente
+
+**Objetivo:** cambiar el email de la víctima omitiendo el token.
+
+**Idea clave:** el servidor solo valida el token CSRF si viene en la petición. Si lo OMITES por completo, no
+hay nada que validar → pasa. (Distinto del anterior, que era POST→GET; aquí es quitar el token.)
+
+**PoC (exploit server):** form POST sin campo csrf, con auto-submit:
+~~~html
+<form action="https://LAB/my-account/change-email" method="POST">
+  <input type="hidden" name="email" value="pwned@normal-user.net">
+</form>
+<script>document.forms[0].submit();</script>
+~~~
+
+**Lección (de proceso):** la primera versión (con auto-submit) ya era correcta; al no ver el solved al
+instante la muté (metí botón, quité el script) y la empeoré. El bot no pulsa botones → necesita
+document.forms[0].submit(). No mutes una solución correcta por impaciencia: verifica el PROCESO (¿entregué?,
+¿esperé?) antes de cambiar el método.
+
+**Patrón madre:** familia de bypass de token CSRF — a veces se salta cambiando el método (POST→GET), a veces
+omitiendo el token del todo. El PoC base (form auto-enviado) es el mismo; cambia qué debilidad explotas.
